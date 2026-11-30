@@ -249,13 +249,14 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
 
   #if (have_new_pkgs || removed_some_pkgs) {
   if (length(changes) > 0) {
-    n <- n + length(changes)
+    changelist <- names(changes)[changes]
+    n <- n + length(changelist)
     the_report <- c(the_report,
       "# UPDATED, NEW, OR REMOVED PACKAGES -------------------------------",
       head(snap_report, -1L), # to get rid of lockfile report
       ""
     )
-    cat(n, "packages found", paste(names(changes)[changes], collapse = ", "), "\n")
+    cat(n, "packages found", paste(changelist, collapse = ", "), "\n")
   }
   cat("::endgroup::\n")
 
