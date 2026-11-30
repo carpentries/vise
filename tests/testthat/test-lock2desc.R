@@ -25,3 +25,18 @@ test_that("a new DESCRIPTION file can be created", {
   expect_setequal(names(this_lock$Packages), desc$get_deps()$package)
 
 })
+
+test_that("renv restore adds native retry support when available", {
+  args <- renv_restore_args(
+    library = "library",
+    lockfile = "lockfile",
+    prompt = FALSE,
+    rebuild = FALSE
+  )
+
+  if ("retry" %in% names(formals(renv::restore))) {
+    expect_true(args$retry)
+  } else {
+    expect_false("retry" %in% names(args))
+  }
+})

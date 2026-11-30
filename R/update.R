@@ -103,7 +103,10 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
     if (should_update) {
       cat("Forcing package restore check\n")
       updated <- tryCatch({
-        restore_output <- utils::capture.output(renv::restore(library = lib, lockfile = lock, prompt = FALSE, rebuild = FALSE), type = "message")
+        restore_output <- utils::capture.output(
+          renv_restore(library = lib, lockfile = lock, prompt = FALSE, rebuild = FALSE),
+          type = "message"
+        )
         restore_env <- new.env()
         restore_env$n <- 0
         restore_env$report <- restore_output
@@ -202,7 +205,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   }
 
   cat("::group::Final package library restore\n")
-  rest <- renv::restore(library = lib, lockfile = lock)
+  rest <- renv_restore(library = lib, lockfile = lock)
   cat("::endgroup::\n")
 
   # The first snapshot captures the packages that were added during hydrate and
