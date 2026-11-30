@@ -20,6 +20,11 @@ ci_parse_install_report_packages <- function(install_report) {
   return(install_report_clean)
 }
 
+ci_should_skip_final_restore <- function(restore_env) {
+  isTRUE(restore_env$skip_final_restore) ||
+    (!is.null(restore_env$n) && is.numeric(restore_env$n) && length(restore_env$n) == 1L && restore_env$n > 0)
+}
+
 ci_package_update_check <- function(lib, lockfile) {
   report_env = new.env()
 
@@ -83,12 +88,12 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   on_linux <- Sys.info()[["sysname"]] == "Linux"
   if (!is.null(repos))
     options(repos = repos)
-  if (on_linux)
-    options(repos = c(RSPM = Sys.getenv("RSPM"), getOption("repos")))
+
   renv::load()
 
   n <- 0
   the_report <- character(0)
+  skip_final_restore <- TRUE
 
   should_force_renv_init <- as.logical(toupper(force_renv_init))
   should_update <- as.logical(toupper(update))
@@ -103,7 +108,10 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
     if (should_update) {
       cat("Forcing package restore check\n")
       updated <- tryCatch({
-        restore_output <- utils::capture.output(renv::restore(library = lib, lockfile = lock, prompt = FALSE, rebuild = FALSE), type = "message")
+        restore_output <- utils::capture.output(
+          renv_restore(library = lib, lockfile = lock, prompt = FALSE, rebuild = FALSE),
+          type = "message"
+        )
         restore_env <- new.env()
         restore_env$n <- 0
         restore_env$report <- restore_output
@@ -114,6 +122,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
         restore_env <- new.env()
         restore_env$n <- 0
         restore_env$report <- failmsg
+        restore_env$skip_final_restore <- FALSE
 
         if (length(failmsg) > 0) {
           failed_restore_output <- gsub("\"", "", trimws(failmsg[[1]]))
@@ -155,12 +164,14 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
 
           restore_env$n <- n_installed
           restore_env$report <- c(failed_report, install_result, snapshot_report)
+          restore_env$skip_final_restore <- TRUE
 
           cat("Repaired", restore_env$n, "packages\n")
         }
         restore_env
       })
       n <- n + updated$n
+      skip_final_restore <- ci_should_skip_final_restore(updated)
       the_report <- c(the_report, updated$report)
     }
   }
@@ -168,6 +179,8 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   # Detect any new packages that entered the lesson --------------------
   cat("::group::Discovering new packages\n")
   tryCatch({
+      options(repos = repos)
+      options(pkgType = "binary")
       hydra <- renv::hydrate(library = lib, update = TRUE)
     },
     error = function(e) {
@@ -180,6 +193,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   # attempting the sysreqs installation and then re-trying the hydration
   if (!exists("hydra") || is.null(hydra)) {
     cat("No hydration output detected. There might be errors ahead ...\n")
+    skip_final_restore <- FALSE
   } else {
     if (length(hydra$missing) && on_linux) {
       cat("Some packages failed installation... attempting to find system requirements\n")
@@ -197,12 +211,17 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
             renv::install(ref, library = lib)
           }
         }
+        skip_final_restore <- FALSE
       }
     }
   }
 
-  cat("::group::Final package library restore\n")
-  rest <- renv::restore(library = lib, lockfile = lock)
+  if (skip_final_restore) {
+    rest <- NULL
+  } else {
+    cat("::group::Issues detected! Attempting final package library restore...\n")
+    rest <- renv_restore(library = lib, lockfile = lock)
+  }
   cat("::endgroup::\n")
 
   # The first snapshot captures the packages that were added during hydrate and
@@ -213,19 +232,31 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   sneaky_pkgs <- setdiff(names(new_lock$Packages), names(current_lock$Packages))
   have_new_pkgs <- length(sneaky_pkgs)
   removed_some_pkgs <- length(head(snap_report, -1L))
+  changes <- vapply(union(names(current_lock$Packages), names(new_lock$Packages)), function(pkg) {
+    old <- current_lock$Packages[[pkg]]
+    new <- new_lock$Packages[[pkg]]
+    if (is.null(old) || is.null(new)) {
+      return(TRUE)
+    }
+    !identical(old$Version, new$Version)
+  }, logical(1))
+
   # When we are on linux, we have to make sure to install the system
   # requirements for any new packages that come along
   if (on_linux && have_new_pkgs) {
     ci_sysreqs(lock, execute = TRUE)
   }
-  if (have_new_pkgs || removed_some_pkgs) {
-    n <- n + length(sneaky_pkgs)
+
+  #if (have_new_pkgs || removed_some_pkgs) {
+  if (length(changes) > 0) {
+    changelist <- names(changes)[changes]
+    n <- n + length(changelist)
     the_report <- c(the_report,
-      "# NEW OR REMOVED PACKAGES -------------------------------",
+      "# UPDATED, NEW, OR REMOVED PACKAGES -------------------------------",
       head(snap_report, -1L), # to get rid of lockfile report
       ""
     )
-    cat(n, "packages found", paste(sneaky_pkgs, collapse = ", "), "\n")
+    cat(n, "packages found", paste(changelist, collapse = ", "), "\n")
   }
   cat("::endgroup::\n")
 
