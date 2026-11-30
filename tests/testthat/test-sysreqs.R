@@ -1,3 +1,19 @@
+test_that("remotes can be patched to support newer Ubuntu versions", {
+  skip_if_not(requireNamespace("remotes", quietly = TRUE))
+
+  ubuntu_version <- "24.04"
+  rmts <- asNamespace("remotes")
+  current <- rmts$supported_os_versions()
+  if (ubuntu_version %in% current$ubuntu) {
+    skip("This remotes release already supports the current Ubuntu version")
+  }
+
+  patch_fn <- get(".patch_remotes_supported_os_versions", envir = asNamespace("vise"))
+  patched <- patch_fn(ubuntu_version)
+  expect_true(ubuntu_version %in% rmts$supported_os_versions()$ubuntu)
+  expect_true(patched)
+})
+
 test_that("ci_sysreqs will detect the requirements for a knitr lockfile", {
   skip_if_offline()
   skip_on_os("windows")

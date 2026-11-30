@@ -21,6 +21,42 @@
 #' if (startsWith(tolower(R.version$os), "linux")) {
 #'   print(vise::ci_sysreqs(lock, execute = FALSE))
 #' }
+.patch_remotes_supported_os_versions <- function(version = NULL) {
+  if (is.null(version) || !nzchar(version)) {
+    version <- system("lsb_release -rs", intern = TRUE)
+  }
+
+  if (!length(version) || !nzchar(version[[1]])) {
+    return(invisible(FALSE))
+  }
+
+  version <- version[[1]]
+  if (!requireNamespace("remotes", quietly = TRUE)) {
+    stop("The {remotes} package is required for this function.")
+  }
+
+  rmts <- asNamespace("remotes")
+  if (!exists("supported_os_versions", envir = rmts, inherits = FALSE)) {
+    return(invisible(FALSE))
+  }
+
+  sov <- rmts$supported_os_versions
+  vers <- eval(body(sov)[[2]])
+
+  if ("ubuntu" %in% names(vers) && version %in% vers$ubuntu) {
+    return(invisible(FALSE))
+  }
+
+  vers$ubuntu <- sort(unique(c(vers$ubuntu, version)))
+  if (bindingIsLocked("supported_os_versions", rmts)) {
+    unlockBinding("supported_os_versions", rmts)
+  }
+  body(sov)[[2]] <- str2lang(paste(capture.output(dput(vers)), collapse = ""))
+  assign("supported_os_versions", sov, envir = rmts)
+
+  invisible(TRUE)
+}
+
 ci_sysreqs <- function(lockfile, execute = TRUE, sudo = TRUE, exclude = c("git", "make", "pandoc"), use_pak = FALSE) {
   # convert the lockfile to a temporary DESCRIPTION file
   desc <- lock2desc(lockfile)
@@ -110,6 +146,7 @@ ci_sysreqs <- function(lockfile, execute = TRUE, sudo = TRUE, exclude = c("git",
       stop("The {remotes} package is required for this function.")
     }
 
+    .patch_remotes_supported_os_versions(ver[2])
     sys_reqs <- remotes::system_requirements(ver[1], ver[2], path = dirname(desc))
 
     if (ver[1] == "ubuntu") {
