@@ -233,7 +233,12 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   have_new_pkgs <- length(sneaky_pkgs)
   removed_some_pkgs <- length(head(snap_report, -1L))
   changes <- vapply(union(names(current_lock$Packages), names(new_lock$Packages)), function(pkg) {
-    !identical(current_lock$Packages[[pkg]], new_lock$Packages[[pkg]])
+    old <- current_lock$Packages[[pkg]]
+    new <- new_lock$Packages[[pkg]]
+    if (is.null(old) || is.null(new)) {
+      return(TRUE)
+    }
+    !identical(old$Version, new$Version)
   }, logical(1))
 
   # When we are on linux, we have to make sure to install the system
@@ -244,7 +249,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
 
   #if (have_new_pkgs || removed_some_pkgs) {
   if (length(changes) > 0) {
-    n <- n + sum(changes)
+    n <- n + length(changes)
     the_report <- c(the_report,
       "# UPDATED, NEW, OR REMOVED PACKAGES -------------------------------",
       head(snap_report, -1L), # to get rid of lockfile report
