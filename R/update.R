@@ -213,17 +213,12 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
     }
   }
 
-<<<<<<< Updated upstream
-  cat("::group::Final package library restore\n")
-  rest <- renv_restore(library = lib, lockfile = lock)
-=======
   if (skip_final_restore) {
     rest <- NULL
   } else {
     cat("::group::Issues detected! Attempting final package library restore...\n")
     rest <- renv_restore(library = lib, lockfile = lock)
   }
->>>>>>> Stashed changes
   cat("::endgroup::\n")
 
   # The first snapshot captures the packages that were added during hydrate and
