@@ -58,6 +58,6 @@ lock <- system.file("renv.lock", package = "vise")
 if (startsWith(tolower(R.version$os), "linux")) {
   print(vise::ci_sysreqs(lock, execute = FALSE))
 }
-#> [1] "ubuntu" "24.04" 
-#> <environment: 0x55cc91f63238>
+#> [1] "ubuntu" "26.04" 
+#> <environment: 0x5756fcd4c848>
 ```

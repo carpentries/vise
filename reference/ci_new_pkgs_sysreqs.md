@@ -30,7 +30,7 @@ pkgs <- list(list(package = "knitr", package = "rmarkdown"))
 if (startsWith(tolower(R.version$os), "linux")) {
   vise::ci_new_pkgs_sysreqs(pkgs, execute = FALSE)
 }
-#> [1] "ubuntu" "24.04" 
+#> [1] "ubuntu" "26.04" 
 #> No system dependencies to install
-#> <environment: 0x55cc8adeaab8>
+#> <environment: 0x5756f5a10598>
 ```

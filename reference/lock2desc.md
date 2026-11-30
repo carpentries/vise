@@ -31,5 +31,5 @@ the path to the new description file
 ``` r
 lock <- system.file("renv.lock", package = "vise")
 lock2desc(lock)
-#> [1] "/tmp/RtmpH9JcXH/file28d12949878f/DESCRIPTION"
+#> [1] "/tmp/RtmpXWfHZ2/file28fa1c2db2c2/DESCRIPTION"
 ```
