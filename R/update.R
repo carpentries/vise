@@ -90,11 +90,11 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
     options(repos = repos)
 
   # if RSPM isn't in the existing repos, and the RSPM environment variable is set, add it
-  if (on_linux) {
-    if (!"RSPM" %in% names(getOption("repos")) && nzchar(Sys.getenv("RSPM"))) {
-      options(repos = c(RSPM = Sys.getenv("RSPM"), getOption("repos")))
-    }
-  }
+  #if (on_linux) {
+  #  if (!"RSPM" %in% names(getOption("repos")) && nzchar(Sys.getenv("RSPM"))) {
+  #    options(repos = c(RSPM = Sys.getenv("RSPM"), getOption("repos")))
+  #  }
+  #}
   renv::load()
 
   n <- 0
@@ -185,6 +185,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   # Detect any new packages that entered the lesson --------------------
   cat("::group::Discovering new packages\n")
   tryCatch({
+      options(repos = repos)
       options(pkgType = "binary")
       hydra <- renv::hydrate(library = lib, update = TRUE)
     },
