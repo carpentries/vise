@@ -88,13 +88,18 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   on_linux <- Sys.info()[["sysname"]] == "Linux"
   if (!is.null(repos))
     options(repos = repos)
-  if (on_linux)
-    options(repos = c(RSPM = Sys.getenv("RSPM"), getOption("repos")))
+
+  # if RSPM isn't in the existing repos, and the RSPM environment variable is set, add it
+  if (on_linux) {
+    if (!"RSPM" %in% names(getOption("repos")) && nzchar(Sys.getenv("RSPM"))) {
+      options(repos = c(RSPM = Sys.getenv("RSPM"), getOption("repos")))
+    }
+  }
   renv::load()
 
   n <- 0
   the_report <- character(0)
-  skip_final_restore <- FALSE
+  skip_final_restore <- TRUE
 
   should_force_renv_init <- as.logical(toupper(force_renv_init))
   should_update <- as.logical(toupper(update))
@@ -180,6 +185,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   # Detect any new packages that entered the lesson --------------------
   cat("::group::Discovering new packages\n")
   tryCatch({
+      options(pkgType = "binary")
       hydra <- renv::hydrate(library = lib, update = TRUE)
     },
     error = function(e) {
@@ -192,6 +198,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   # attempting the sysreqs installation and then re-trying the hydration
   if (!exists("hydra") || is.null(hydra)) {
     cat("No hydration output detected. There might be errors ahead ...\n")
+    skip_final_restore <- FALSE
   } else {
     if (length(hydra$missing) && on_linux) {
       cat("Some packages failed installation... attempting to find system requirements\n")
@@ -209,6 +216,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
             renv::install(ref, library = lib)
           }
         }
+        skip_final_restore <- FALSE
       }
     }
   }
