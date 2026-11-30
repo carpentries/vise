@@ -20,6 +20,11 @@ ci_parse_install_report_packages <- function(install_report) {
   return(install_report_clean)
 }
 
+ci_should_skip_final_restore <- function(restore_env) {
+  isTRUE(restore_env$skip_final_restore) ||
+    (!is.null(restore_env$n) && is.numeric(restore_env$n) && length(restore_env$n) == 1L && restore_env$n > 0)
+}
+
 ci_package_update_check <- function(lib, lockfile) {
   report_env = new.env()
 
@@ -89,6 +94,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
 
   n <- 0
   the_report <- character(0)
+  skip_final_restore <- FALSE
 
   should_force_renv_init <- as.logical(toupper(force_renv_init))
   should_update <- as.logical(toupper(update))
@@ -117,6 +123,7 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
         restore_env <- new.env()
         restore_env$n <- 0
         restore_env$report <- failmsg
+        restore_env$skip_final_restore <- FALSE
 
         if (length(failmsg) > 0) {
           failed_restore_output <- gsub("\"", "", trimws(failmsg[[1]]))
@@ -158,12 +165,14 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
 
           restore_env$n <- n_installed
           restore_env$report <- c(failed_report, install_result, snapshot_report)
+          restore_env$skip_final_restore <- TRUE
 
           cat("Repaired", restore_env$n, "packages\n")
         }
         restore_env
       })
       n <- n + updated$n
+      skip_final_restore <- ci_should_skip_final_restore(updated)
       the_report <- c(the_report, updated$report)
     }
   }
@@ -204,8 +213,17 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
     }
   }
 
+<<<<<<< Updated upstream
   cat("::group::Final package library restore\n")
   rest <- renv_restore(library = lib, lockfile = lock)
+=======
+  if (skip_final_restore) {
+    rest <- NULL
+  } else {
+    cat("::group::Issues detected! Attempting final package library restore...\n")
+    rest <- renv_restore(library = lib, lockfile = lock)
+  }
+>>>>>>> Stashed changes
   cat("::endgroup::\n")
 
   # The first snapshot captures the packages that were added during hydrate and
