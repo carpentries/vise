@@ -89,12 +89,6 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   if (!is.null(repos))
     options(repos = repos)
 
-  # if RSPM isn't in the existing repos, and the RSPM environment variable is set, add it
-  #if (on_linux) {
-  #  if (!"RSPM" %in% names(getOption("repos")) && nzchar(Sys.getenv("RSPM"))) {
-  #    options(repos = c(RSPM = Sys.getenv("RSPM"), getOption("repos")))
-  #  }
-  #}
   renv::load()
 
   n <- 0
@@ -238,19 +232,25 @@ ci_update <- function(profile = 'lesson-requirements', update = 'true', force_re
   sneaky_pkgs <- setdiff(names(new_lock$Packages), names(current_lock$Packages))
   have_new_pkgs <- length(sneaky_pkgs)
   removed_some_pkgs <- length(head(snap_report, -1L))
+  changes <- vapply(union(names(current_lock$Packages), names(new_lock$Packages)), function(pkg) {
+    !identical(current_lock$Packages[[pkg]], new_lock$Packages[[pkg]])
+  }, logical(1))
+
   # When we are on linux, we have to make sure to install the system
   # requirements for any new packages that come along
   if (on_linux && have_new_pkgs) {
     ci_sysreqs(lock, execute = TRUE)
   }
-  if (have_new_pkgs || removed_some_pkgs) {
-    n <- n + length(sneaky_pkgs)
+
+  #if (have_new_pkgs || removed_some_pkgs) {
+  if (length(changes) > 0) {
+    n <- n + sum(changes)
     the_report <- c(the_report,
-      "# NEW OR REMOVED PACKAGES -------------------------------",
+      "# UPDATED, NEW, OR REMOVED PACKAGES -------------------------------",
       head(snap_report, -1L), # to get rid of lockfile report
       ""
     )
-    cat(n, "packages found", paste(sneaky_pkgs, collapse = ", "), "\n")
+    cat(n, "packages found", paste(names(changes)[changes], collapse = ", "), "\n")
   }
   cat("::endgroup::\n")
 
